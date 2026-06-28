@@ -1,99 +1,91 @@
-[BITS 16]        ; Set the code to 16-bit mode
-[ORG 0x7c00]     ; Set the origin (starting address) to 0x7c00, typical for boot loaders
+; Declare constants for the multiboot header.
+MBALIGN  equ  1 << 0            ; align loaded modules on page boundaries
+MEMINFO  equ  1 << 1            ; provide memory map
+MBFLAGS  equ  MBALIGN | MEMINFO ; this is the Multiboot 'flag' field
+MAGIC    equ  0x1BADB002        ; 'magic number' lets bootloader find the header
+CHECKSUM equ -(MAGIC + MBFLAGS) ; checksum of above, to prove we are multiboot
+                                ; CHECKSUM + MAGIC + MBFLAGS should be Zero (0)
 
+; Declare a multiboot header that marks the program as a kernel. These are magic
+; values that are documented in the multiboot standard. The bootloader will
+; search for this signature in the first 8 KiB of the kernel file, aligned at a
+; 32-bit boundary. The signature is in its own section so the header can be
+; forced to be within the first 8 KiB of the kernel file.
+section .multiboot
+align 4
+	dd MAGIC
+	dd MBFLAGS
+	dd CHECKSUM
 
-CODE_OFFSET equ 0x8
-DATA_OFFSET equ 0x10
+; The multiboot standard does not define the value of the stack pointer register
+; (esp) and it is up to the kernel to provide a stack. This allocates room for a
+; small stack by creating a symbol at the bottom of it, then allocating 16384
+; bytes for it, and finally creating a symbol at the top. The stack grows
+; downwards on x86. The stack is in its own section so it can be marked nobits,
+; which means the kernel file is smaller because it does not contain an
+; uninitialized stack. The stack on x86 must be 16-byte aligned according to the
+; System V ABI standard and de-facto extensions. The compiler will assume the
+; stack is properly aligned and failure to align the stack will result in
+; undefined behavior.
+section .bss
+align 16
+stack_bottom:
+resb 16384 ; 16 KiB is reserved for stack
+stack_top:
 
-KERNEL_LOAD_SEG equ 0x1000
-KERNEL_START_ADDR equ 0x100000
+; The linker script specifies _start as the entry point to the kernel and the
+; bootloader will jump to this position once the kernel has been loaded. It
+; doesn't make sense to return from this function as the bootloader is gone.
+; Declare _start as a function symbol with the given symbol size.
+section .text
+global _start:function (_start.end - _start)
+_start:
+	; The bootloader has loaded us into 32-bit protected mode on a x86
+	; machine. Interrupts are disabled. Paging is disabled. The processor
+	; state is as defined in the multiboot standard. The kernel has full
+	; control of the CPU. The kernel can only make use of hardware features
+	; and any code it provides as part of itself. There's no printf
+	; function, unless the kernel provides its own <stdio.h> header and a
+	; printf implementation. There are no security restrictions, no
+	; safeguards, no debugging mechanisms, only what the kernel provides
+	; itself. It has absolute and complete power over the
+	; machine.
 
+	; To set up a stack, we set the esp register to point to the top of our
+	; stack (as it grows downwards on x86 systems). This is necessarily done
+	; in assembly as languages such as C cannot function without a stack.
+	mov esp, stack_top
 
+	; This is a good place to initialize crucial processor state before the
+	; high-level kernel is entered. It's best to minimize the early
+	; environment where crucial features are offline. Note that the
+	; processor is not fully initialized yet: Features such as floating
+	; point instructions and instruction set extensions are not initialized
+	; yet. The GDT should be loaded here. Paging should be enabled here.
+	; C++ features such as global constructors and exceptions will require
+	; runtime support to work as well.
 
-start:
-    cli           ; Clear interrupts, disabling all maskable interrupts
-    mov ax, 0x00  ; Load immediate value 0x00 into register AX
-    mov ds, ax    ; Set data segment (DS) to 0x00
-    mov es, ax    ; Set extra segment (ES) to 0x00
-    mov ss, ax    ; Set stack segment (SS) to 0x00
-    mov sp, 0x7c00; Set stack pointer (SP) to 0x7c00, top of the bootloader segment
-    sti           ; Enable interrupts, allowing them to occur again
-    
+	; Enter the high-level kernel. The ABI requires the stack is 16-byte
+	; aligned at the time of the call instruction (which afterwards pushes
+	; the return pointer of size 4 bytes). The stack was originally 16-byte
+	; aligned above and we've since pushed a multiple of 16 bytes to the
+	; stack since (pushed 0 bytes so far) and the alignment is thus
+	; preserved and the call is well defined.
+        ; note, that if you are building on Windows, C functions may have "_" prefix in assembly: _kernel_main
+	extern kernel_main
+	call kernel_main
 
-;Load kernel
-mov bx, KERNEL_LOAD_SEG
-mov dh, 0x00
-mov dl, 0x80
-mov cl, 0x02
-mov ch, 0x00
-mov ah, 0x02
-mov al, 8
-int 0x13
-
-jc disk_read_error
-
-
-load_PM:
-    cli
-    lgdt[gdt_descriptor]
-    mov eax, cr0
-    or al, 1
-    mov cr0, eax
-    jmp CODE_OFFSET:PModeMain
-
-
-disk_read_error:
-    hlt
-
-;GDT Implemetation
-
-gdt_start:
-    dd 0x0
-    dd 0x0
-
-    ; Code segment descriptor
-    dw 0xFFFF       ; Limte
-    dw 0x0000       ; Base
-    db 0x00         ; Base
-    db 10011010b    ; Access byte
-    db 11001111b    ; Flags
-    db 0x00         ; Base
-
-    ; Data segment descriptor
-    dw 0xFFFF       ; Limte
-    dw 0x0000       ; Base
-    db 0x00         ; Base
-    db 10010010b    ; Access byte
-    db 11001111b    ; Flags
-    db 0x00         ; Base
-
-gdt_end:
-
-gdt_descriptor:
-    dw gdt_end - gdt_start - 1 ; Size of GDT -1
-    dd gdt_start 
-
-
-[BITS 32]
-PModeMain:
-    mov ax, DATA_OFFSET
-    mov ds, ax
-    mov es, ax
-    mov fs, ax
-    mov ss, ax
-    mov gs, ax
-    mov ebp, 0x9C00
-    mov esp, ebp
-
-    in al, 0x92
-    or al, 2
-    out 0x92, al
-
-    jmp CODE_OFFSET:KERNEL_START_ADDR
-
-
-
-
-times 510 - ($ - $$) db 0   ; Fill the rest of the boot sector with zeros up to 510 bytes
-
-dw 0xAA55   ; Boot sector signature, required to make the disk bootable
+	; If the system has nothing more to do, put the computer into an
+	; infinite loop. To do that:
+	; 1) Disable interrupts with cli (clear interrupt enable in eflags).
+	;    They are already disabled by the bootloader, so this is not needed.
+	;    Mind that you might later enable interrupts and return from
+	;    kernel_main (which is sort of nonsensical to do).
+	; 2) Wait for the next interrupt to arrive with hlt (halt instruction).
+	;    Since they are disabled, this will lock up the computer.
+	; 3) Jump to the hlt instruction if it ever wakes up due to a
+	;    non-maskable interrupt occurring or due to system management mode.
+	cli
+.hang:	hlt
+	jmp .hang
+.end:
