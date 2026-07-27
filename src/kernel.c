@@ -22,4 +22,7 @@ void kernel_main(void)
 	init_port(COM1);
 	if (test_port(COM1)) terminal_writestring("COM1 is faulty\n");
 	else terminal_writestring("COM1 is not faulty\n");
+	write_serial_string("Hello serial\n", COM1);
+	int c;
+	while ((c = read_serial(COM1)) != '\r' || c == '\n') terminal_putchar(c);
 }

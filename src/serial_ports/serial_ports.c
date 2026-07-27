@@ -37,3 +37,27 @@ int test_port(unsigned short port) {
     outb(port + 4, 0x0B);
     return 0;
 }
+
+int is_transmit_empty(unsigned short port) {
+   return inb(port + 5) & 0x20;
+}
+
+void write_serial(char a, unsigned short port) {
+   while (is_transmit_empty(port) == 0);
+
+   outb(port, a);
+}
+
+void write_serial_string(const char *s, unsigned short port) {
+    while (*s != '\0') write_serial(*(s++), port);
+}
+
+int serial_received(unsigned short port) {
+   return inb(port + 5) & 1;
+}
+
+char read_serial(unsigned short port) {
+   while (serial_received(port) == 0);
+
+   return inb(port);
+}
