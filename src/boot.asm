@@ -64,6 +64,18 @@ _start:
 	; yet. The GDT should be loaded here. Paging should be enabled here.
 	; C++ features such as global constructors and exceptions will require
 	; runtime support to work as well.
+	extern init_gdt
+	extern gdtr
+	call init_gdt
+	lgdt [gdtr]
+	; Reload data segment registers:
+        MOV   AX, 0x10 ; 0x10 is a stand-in for your data segment
+        MOV   DS, AX
+        MOV   ES, AX
+        MOV   FS, AX
+        MOV   GS, AX
+        MOV   SS, AX
+	JMP   0x08:.kernel
 
 	; Enter the high-level kernel. The ABI requires the stack is 16-byte
 	; aligned at the time of the call instruction (which afterwards pushes
@@ -72,6 +84,7 @@ _start:
 	; stack since (pushed 0 bytes so far) and the alignment is thus
 	; preserved and the call is well defined.
         ; note, that if you are building on Windows, C functions may have "_" prefix in assembly: _kernel_main
+.kernel
 	extern kernel_main
 	call kernel_main
 
