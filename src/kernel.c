@@ -34,6 +34,8 @@ void kernel_main(void)
 	write_serial_string("Hello serial\n", COM1);
 	int c;
 	while ((c = read_serial(COM1)) != '\r' || c == '\n') terminal_putchar(c);
+	terminal_writestring("Testing IDT descriptor 0\n");
+	__asm__("int $10");
 }
 
 struct GDT {

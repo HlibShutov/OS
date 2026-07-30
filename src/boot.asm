@@ -75,7 +75,14 @@ _start:
         MOV   FS, AX
         MOV   GS, AX
         MOV   SS, AX
-	JMP   0x08:.kernel
+	JMP   0x08:.load_idt
+
+.load_idt:
+	; Load idt
+	extern init_idt
+	extern idtr
+	call init_idt
+	lidt [idtr]
 
 	; Enter the high-level kernel. The ABI requires the stack is 16-byte
 	; aligned at the time of the call instruction (which afterwards pushes
@@ -84,7 +91,6 @@ _start:
 	; stack since (pushed 0 bytes so far) and the alignment is thus
 	; preserved and the call is well defined.
         ; note, that if you are building on Windows, C functions may have "_" prefix in assembly: _kernel_main
-.kernel
 	extern kernel_main
 	call kernel_main
 
