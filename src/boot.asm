@@ -84,6 +84,7 @@ _start:
 	call init_idt
 	lidt [idtr]
 
+        sti
 	; Enter the high-level kernel. The ABI requires the stack is 16-byte
 	; aligned at the time of the call instruction (which afterwards pushes
 	; the return pointer of size 4 bytes). The stack was originally 16-byte

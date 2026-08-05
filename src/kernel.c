@@ -11,6 +11,7 @@
 #include <stdint.h>
 #include "text_mode/print.h"
 #include "serial_ports/serial_ports.h"
+#include "interrupts/pic.h"
 
 uint8_t gdt[3][8];
 
@@ -25,6 +26,9 @@ void kernel_main(void)
 	/* Initialize terminal interface */
 	terminal_initialize();
 
+	/* init pic */
+	PIC_remap(0x20, 0x28);
+
 	/* Newline support is left as an exercise. */
 	terminal_writestring("Hello, kernel World!\n");
 	terminal_writestring("Testing COM1\n");
@@ -32,10 +36,14 @@ void kernel_main(void)
 	if (test_port(COM1)) terminal_writestring("COM1 is faulty\n");
 	else terminal_writestring("COM1 is not faulty\n");
 	write_serial_string("Hello serial\n", COM1);
-	int c;
-	while ((c = read_serial(COM1)) != '\r' || c == '\n') terminal_putchar(c);
+	// int c;
+	// while ((c = read_serial(COM1)) != '\r' || c == '\n') terminal_putchar(c);
 	terminal_writestring("Testing IDT descriptor 0\n");
-	__asm__("int $10");
+	__asm__("int $0");
+	// __asm__ volatile("int $0x21");
+
+        while (1) {
+        }
 }
 
 struct GDT {

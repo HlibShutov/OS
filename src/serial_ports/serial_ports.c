@@ -61,3 +61,7 @@ char read_serial(unsigned short port) {
 
    return inb(port);
 }
+
+void io_wait(void) {
+    outb(0x80, 0);
+}

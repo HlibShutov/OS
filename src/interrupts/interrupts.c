@@ -1,12 +1,18 @@
 #include "interrupts.h"
 #include "../text_mode/print.h"
 #include "../serial_ports/serial_ports.h"
+#include "pic.h"
 
 struct IDTR idtr;
 struct GateDescriptor idt_entries[256];
 uint8_t idt[256][8] = {0};
 
+extern void not_implemented_exception(void);
 extern void divide_by_zero_exception(void);
+extern void irq0_interrupt(void);
+extern void irq1_interrupt(void);
+extern void irq7_interrupt(void);
+extern void irq15_interrupt(void);
 
 void encodeIdtEntry(uint8_t *target, struct GateDescriptor source) {
     if (source.dpl > 3) return;
@@ -25,16 +31,51 @@ void encodeIdtEntry(uint8_t *target, struct GateDescriptor source) {
 }
 
 void init_idt() {
+    struct GateDescriptor not_implemented_isr = {
+	(uint32_t)&not_implemented_exception,
+	0x08,
+	TrapGate32,
+	0,
+    };
     struct GateDescriptor isr0 = {
 	(uint32_t)&divide_by_zero_exception,
 	0x08,
 	TrapGate32,
 	0,
     };
+    struct GateDescriptor isr32 = {
+	(uint32_t)&irq0_interrupt,
+	0x08,
+	InterruptGate32,
+	0,
+    };
+    struct GateDescriptor isr33 = {
+	(uint32_t)&irq1_interrupt,
+	0x08,
+	InterruptGate32,
+	0,
+    };
+    struct GateDescriptor isr39 = {
+	(uint32_t)&irq7_interrupt,
+	0x08,
+	InterruptGate32,
+	0,
+    };
+    struct GateDescriptor isr47 = {
+	(uint32_t)&irq15_interrupt,
+	0x08,
+	InterruptGate32,
+	0,
+    };
+    for (int i = 0; i < 256; idt_entries[i++] = not_implemented_isr) ;
     idt_entries[0] = isr0;
+    idt_entries[32] = isr32;
+    idt_entries[33] = isr33;
+    idt_entries[39] = isr39;
+    idt_entries[47] = isr47;
 
     for (int i = 0; i < 256; i++) {
-	encodeIdtEntry(idt[i], idt_entries[0]);
+	encodeIdtEntry(idt[i], idt_entries[i]);
     }
     idtr.limit = sizeof(idt) - 1;
     idtr.base  = (uint32_t)idt;
@@ -43,4 +84,45 @@ void init_idt() {
 void divide_by_zero_handler() {
     terminal_writestring("Division by 0\n");
     write_serial_string("Division by 0\n", COM1);
+}
+
+void irq7_handler() {
+    terminal_writestring("IRQ 7\n");
+    write_serial_string("IRQ 7\n", COM1);
+    uint16_t irr = pic_get_isr();
+    if (irr & 0x01) {
+	// handle LPT1
+    } else {
+        terminal_writestring("spurious on master\n");
+        write_serial_string("spurious on master\n", COM1);
+    }
+}
+
+void irq15_handler() {
+    terminal_writestring("IRQ 15\n");
+    write_serial_string("IRQ 15\n", COM1);
+    uint16_t irr = pic_get_isr();
+    if (irr & 0x10) {
+	// handle secondary ATA hard disk
+    } else {
+	PIC_sendEOI(0);
+    }
+}
+void irq0_handler() {
+    // terminal_writestring("Timer interrupt\n");
+    // write_serial_string("Timer interrupt\n", COM1);
+    PIC_sendEOI(0);
+}
+
+void irq1_handler() {
+    inb(0x60);
+    terminal_writestring("Keyboard interrupt\n");
+    write_serial_string("Keyboard interrupt\n", COM1);
+    PIC_sendEOI(1);
+}
+
+void not_implemented_handler() {
+    terminal_writestring("Not implemented ISR\n");
+    write_serial_string("Not implemented ISR\n", COM1);
+    PIC_sendEOI(0);
 }
