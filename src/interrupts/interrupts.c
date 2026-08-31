@@ -1,7 +1,7 @@
-#include "interrupts.h"
-#include "../text_mode/print.h"
-#include "../serial_ports/serial_ports.h"
-#include "pic.h"
+#include "interrupts/interrupts.h"
+#include "interrupts/pic.h"
+#include "text_mode/print.h"
+#include "serial_ports/serial_ports.h"
 
 struct IDTR idtr;
 struct GateDescriptor idt_entries[256];

@@ -1,6 +1,6 @@
 #include <stdint.h>
-#include "pic.h"
-#include "../serial_ports/serial_ports.h"
+#include "interrupts/pic.h"
+#include "serial_ports/serial_ports.h"
 
 void PIC_remap(int offset1, int offset2)
 {
