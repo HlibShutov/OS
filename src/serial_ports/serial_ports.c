@@ -52,6 +52,14 @@ void write_serial_string(const char *s, unsigned short port) {
     while (*s != '\0') write_serial(*(s++), port);
 }
 
+void write_serial_hex(const uint32_t val, unsigned short port) {
+    write_serial_string("0x", port);
+    const char *hex = "0123456789ABCDEF";
+    for (int i = 7; i >= 0; i--) {
+        write_serial(hex[(val >> (i * 4)) & 0xF], port);
+    }
+}
+
 int serial_received(unsigned short port) {
    return inb(port + 5) & 1;
 }

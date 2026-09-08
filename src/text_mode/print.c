@@ -94,3 +94,11 @@ void terminal_writestring(const char* data)
 {
 	terminal_write(data, strlen(data));
 }
+
+void terminal_write_hex(const uint32_t val) {
+    terminal_writestring("0x");
+    const char *hex = "0123456789ABCDEF";
+    for (int i = 7; i >= 0; i--) {
+        terminal_putchar(hex[(val >> (i * 4)) & 0xF]);
+    }
+}

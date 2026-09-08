@@ -6,6 +6,7 @@
 struct IDTR idtr;
 struct GateDescriptor idt_entries[256];
 uint8_t idt[256][8] = {0};
+void print_registers(struct Registers *regs);
 
 extern void not_implemented_interrupt(void);
 extern void not_implemented_exception(void);
@@ -137,21 +138,39 @@ void irq1_handler() {
     PIC_sendEOI(1);
 }
 
-//0-32
-void not_implemented_irq_handler() {
+//32-48
+void not_implemented_irq_handler(struct Registers *regs) {
     terminal_writestring("Not implemented interrupt ISR\n");
     write_serial_string("Not implemented interrupt ISR\n", COM1);
+    print_registers(regs);
     PIC_sendEOI(0);
 }
 
-//32-48
-void not_implemented_exception_handler() {
+//0-32
+void not_implemented_exception_handler(struct Registers *regs) {
     terminal_writestring("Not implemented exception ISR\n");
     write_serial_string("Not implemented exception ISR\n", COM1);
+    print_registers(regs);
 }
 
 //48-255
-void not_implemented_interrupt_handler() {
+void not_implemented_interrupt_handler(struct Registers *regs) {
     terminal_writestring("Not implemented interrupt ISR\n");
     write_serial_string("Not implemented interrupt ISR\n", COM1);
+    print_registers(regs);
+}
+
+void print_register(const char *reg, uint32_t val) {
+    terminal_writestring(reg); terminal_write_hex(val); terminal_writestring("\n");
+    write_serial_string(reg, COM1); write_serial_hex(val, COM1); write_serial_string("\n", COM1);
+}
+void print_registers(struct Registers *regs) {
+    print_register("EAX ", regs->EAX);
+    print_register("ECX ", regs->ECX);
+    print_register("EDX ", regs->EDX);
+    print_register("EBX ", regs->EBX);
+    print_register("ESP ", regs->ESP);
+    print_register("EBP ", regs->EBP);
+    print_register("ESI ", regs->ESI);
+    print_register("EDI ", regs->EDI);
 }
