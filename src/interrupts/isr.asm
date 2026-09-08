@@ -2,11 +2,29 @@ section .text
 
 
 global not_implemented_exception
-extern not_implemented_handler
+extern not_implemented_exception_handler
 not_implemented_exception:
     pushad
     cld
-    call not_implemented_handler
+    call not_implemented_exception_handler
+    popad
+    iret
+
+global not_implemented_irq
+extern not_implemented_irq_handler
+not_implemented_irq:
+    pushad
+    cld
+    call not_implemented_irq_handler
+    popad
+    iret
+
+global not_implemented_interrupt
+extern not_implemented_interrupt_handler
+not_implemented_interrupt:
+    pushad
+    cld
+    call not_implemented_interrupt_handler
     popad
     iret
 

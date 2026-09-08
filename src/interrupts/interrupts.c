@@ -7,7 +7,9 @@ struct IDTR idtr;
 struct GateDescriptor idt_entries[256];
 uint8_t idt[256][8] = {0};
 
+extern void not_implemented_interrupt(void);
 extern void not_implemented_exception(void);
+extern void not_implemented_irq(void);
 extern void divide_by_zero_exception(void);
 extern void irq0_interrupt(void);
 extern void irq1_interrupt(void);
@@ -31,10 +33,22 @@ void encodeIdtEntry(uint8_t *target, struct GateDescriptor source) {
 }
 
 void init_idt() {
-    struct GateDescriptor not_implemented_isr = {
+    struct GateDescriptor not_implemented_irq_isr = {
+	(uint32_t)&not_implemented_irq,
+	0x08,
+	InterruptGate32,
+	0,
+    };
+    struct GateDescriptor not_implemented_exception_isr = {
 	(uint32_t)&not_implemented_exception,
 	0x08,
 	TrapGate32,
+	0,
+    };
+    struct GateDescriptor not_implemented_interrupt_isr = {
+	(uint32_t)&not_implemented_interrupt,
+	0x08,
+	InterruptGate32,
 	0,
     };
     struct GateDescriptor isr0 = {
@@ -67,7 +81,9 @@ void init_idt() {
 	InterruptGate32,
 	0,
     };
-    for (int i = 0; i < 256; idt_entries[i++] = not_implemented_isr) ;
+    for (int i = 0; i < 32; idt_entries[i++] = not_implemented_exception_isr) ;
+    for (int i = 32; i < 48; idt_entries[i++] = not_implemented_irq_isr) ;
+    for (int i = 48; i < 256; idt_entries[i++] = not_implemented_interrupt_isr) ;
     idt_entries[0] = isr0;
     idt_entries[32] = isr32;
     idt_entries[33] = isr33;
@@ -121,8 +137,21 @@ void irq1_handler() {
     PIC_sendEOI(1);
 }
 
-void not_implemented_handler() {
-    terminal_writestring("Not implemented ISR\n");
-    write_serial_string("Not implemented ISR\n", COM1);
+//0-32
+void not_implemented_irq_handler() {
+    terminal_writestring("Not implemented interrupt ISR\n");
+    write_serial_string("Not implemented interrupt ISR\n", COM1);
     PIC_sendEOI(0);
+}
+
+//32-48
+void not_implemented_exception_handler() {
+    terminal_writestring("Not implemented exception ISR\n");
+    write_serial_string("Not implemented exception ISR\n", COM1);
+}
+
+//48-255
+void not_implemented_interrupt_handler() {
+    terminal_writestring("Not implemented interrupt ISR\n");
+    write_serial_string("Not implemented interrupt ISR\n", COM1);
 }
