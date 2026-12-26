@@ -55,6 +55,8 @@ _start:
 	; stack (as it grows downwards on x86 systems). This is necessarily done
 	; in assembly as languages such as C cannot function without a stack.
 	mov esp, stack_top
+	mov edi, eax          ; magic
+        mov esi, ebx          ; info address
 
 	; This is a good place to initialize crucial processor state before the
 	; high-level kernel is entered. It's best to minimize the early
@@ -84,7 +86,7 @@ _start:
 	call init_idt
 	lidt [idtr]
 
-        sti
+        ; sti
 	; Enter the high-level kernel. The ABI requires the stack is 16-byte
 	; aligned at the time of the call instruction (which afterwards pushes
 	; the return pointer of size 4 bytes). The stack was originally 16-byte
@@ -92,6 +94,11 @@ _start:
 	; stack since (pushed 0 bytes so far) and the alignment is thus
 	; preserved and the call is well defined.
         ; note, that if you are building on Windows, C functions may have "_" prefix in assembly: _kernel_main
+	
+	sub esp, 8
+        push esi
+        push edi
+
 	extern kernel_main
 	call kernel_main
 

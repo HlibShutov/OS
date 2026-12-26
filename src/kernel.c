@@ -21,13 +21,24 @@ struct GDTR {
 } __attribute__((packed));
 struct GDTR gdtr;
 
-void kernel_main(void) 
+struct multiboot_info {
+    uint32_t flags, unused[10], mmap_length, mmap_addr;
+} __attribute__((packed));
+
+struct mmap_entry {
+    uint32_t size;
+    uint64_t addr, len;
+    uint32_t type;
+} __attribute__((packed));
+
+void kernel_main(uint32_t magic, struct multiboot_info *mb) 
 {
 	/* Initialize terminal interface */
 	terminal_initialize();
 
 	/* init pic */
 	PIC_remap(0x20, 0x28);
+	__asm__ volatile ("sti");
 
 	/* Newline support is left as an exercise. */
 	terminal_writestring("Hello, kernel World!\n");
@@ -36,10 +47,24 @@ void kernel_main(void)
 	if (test_port(COM1)) terminal_writestring("COM1 is faulty\n");
 	else terminal_writestring("COM1 is not faulty\n");
 	write_serial_string("Hello serial\n", COM1);
+
+	if (magic == 0x2BADB002 && (mb->flags & (1 << 6))) {
+            uint32_t p = mb->mmap_addr;
+            while (p < mb->mmap_addr + mb->mmap_length) {
+                struct mmap_entry *e = (void *)p;
+                write_serial_hex(e->addr, COM1);
+                write_serial_string(" len ", COM1);
+                write_serial_hex(e->len, COM1);
+                write_serial_string(e->type == 1 ? " usable\n" : " reserved\n", COM1);
+                p += e->size + 4;
+            }
+        }
+
 	// int c;
 	// while ((c = read_serial(COM1)) != '\r' || c == '\n') terminal_putchar(c);
-	terminal_writestring("Testing IDT descriptor 0\n");
-	__asm__("int $0");
+	
+	// terminal_writestring("Testing IDT descriptor 0\n");
+	// __asm__("int $0");
 	// __asm__ volatile("int $0x21");
 
         while (1) {

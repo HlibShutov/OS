@@ -101,14 +101,16 @@ void init_idt() {
 void divide_by_zero_handler() {
     terminal_writestring("Division by 0\n");
     write_serial_string("Division by 0\n", COM1);
+    for (;;) __asm__ volatile("cli; hlt");
 }
 
 void irq7_handler() {
     terminal_writestring("IRQ 7\n");
     write_serial_string("IRQ 7\n", COM1);
     uint16_t irr = pic_get_isr();
-    if (irr & 0x01) {
+    if (irr & (1 << 7)) {
 	// handle LPT1
+	PIC_sendEOI(7);
     } else {
         terminal_writestring("spurious on master\n");
         write_serial_string("spurious on master\n", COM1);
@@ -119,8 +121,9 @@ void irq15_handler() {
     terminal_writestring("IRQ 15\n");
     write_serial_string("IRQ 15\n", COM1);
     uint16_t irr = pic_get_isr();
-    if (irr & 0x10) {
+    if (irr & (1 << 15)) {
 	// handle secondary ATA hard disk
+	PIC_sendEOI(15);
     } else {
 	PIC_sendEOI(0);
     }
@@ -143,7 +146,7 @@ void not_implemented_irq_handler(struct Registers *regs) {
     terminal_writestring("Not implemented interrupt ISR\n");
     write_serial_string("Not implemented interrupt ISR\n", COM1);
     print_registers(regs);
-    PIC_sendEOI(0);
+    PIC_sendEOI((pic_get_isr() & 0xFF00) ? 8 : 0);
 }
 
 //0-32
@@ -151,6 +154,7 @@ void not_implemented_exception_handler(struct Registers *regs) {
     terminal_writestring("Not implemented exception ISR\n");
     write_serial_string("Not implemented exception ISR\n", COM1);
     print_registers(regs);
+    for (;;) __asm__ volatile("cli; hlt");
 }
 
 //48-255

@@ -74,14 +74,26 @@ void terminal_putentryat(char c, uint8_t color, size_t x, size_t y)
 	terminal_buffer[index] = vga_entry(c, color);
 }
 
-void terminal_putchar(char c) 
-{
-	terminal_putentryat(c, terminal_color, terminal_column, terminal_row);
-	if (++terminal_column == VGA_WIDTH || c == '\n') {
-		terminal_column = 0;
-		if (++terminal_row == VGA_HEIGHT)
-			terminal_row = 0;
-	}
+static void terminal_scroll(void) {
+    // copy each row to the one above
+    for (size_t i = 0; i < (VGA_HEIGHT - 1) * VGA_WIDTH; i++)
+        terminal_buffer[i] = terminal_buffer[i + VGA_WIDTH];
+    // clear the bottom row
+    for (size_t x = 0; x < VGA_WIDTH; x++)
+        terminal_putentryat(' ', terminal_color, x, VGA_HEIGHT - 1);
+}
+
+void terminal_putchar(char c) {
+    if (c != '\n')      // don't draw the newline itself
+        terminal_putentryat(c, terminal_color, terminal_column++, terminal_row);
+
+    if (c == '\n' || terminal_column == VGA_WIDTH) {
+        terminal_column = 0;
+        if (++terminal_row == VGA_HEIGHT) {
+            terminal_scroll();
+            terminal_row = VGA_HEIGHT - 1;   // stay on the last line
+        }
+    }
 }
 
 void terminal_write(const char* data, size_t size) 
